@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bst"
+version = "0.1.0"
+description = "Bounded, verifier-gated self-training service: the model proposes, an external controller verifies, trains, evaluates, and decides."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+# GPU worker stack. Pin exact versions in a lockfile once a smoke test passes on
+# your GPU; these are lower bounds, not a known-compatible set.
+# RTX 50-series (Blackwell, sm_120) needs a CUDA 12.8+ build of PyTorch (>= 2.7).
+gpu = [
+  "torch>=2.7",
+  "transformers>=4.46",
+  "peft>=0.13",
+  "trl>=0.12",
+  "accelerate>=1.0",
+  "bitsandbytes>=0.45.3",
+  "datasets>=3.0",
+  "safetensors>=0.4",
+]
+dev = ["pytest>=8"]
+
+[project.scripts]
+bst = "bst.cli:main"
+
+[tool.setuptools]
+packages = ["bst"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,6 @@
+{"completion": "```python\ndef square(x):\n    return x * x\n```", "prompt": "Write a Python function `square(x)` returning x squared."}
+{"completion": "```python\ndef is_even(n):\n    return n % 2 == 0\n```", "prompt": "Write a Python function `is_even(n)` returning True for even n."}
+{"completion": "```python\ndef head(xs):\n    return xs[0] if xs else None\n```", "prompt": "Write a Python function `head(xs)` returning the first element or None."}
+{"completion": "```python\ndef clamp(x, lo, hi):\n    return max(lo, min(hi, x))\n```", "prompt": "Write a Python function `clamp(x, lo, hi)`."}
+{"completion": "```python\ndef flatten(xss):\n    return [x for xs in xss for x in xs]\n```", "prompt": "Write a Python function `flatten(xss)` for one level of nesting."}
+{"completion": "```python\ndef unique(xs):\n    return list(dict.fromkeys(xs))\n```", "prompt": "Write a Python function `unique(xs)` preserving order."}

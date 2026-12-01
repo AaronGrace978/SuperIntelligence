@@ -1,0 +1,75 @@
+# Real run, stage 1: 3B open-weight code model on an RTX 5060 Ti 16 GB.
+# Before the first round:
+#   1. Pin base_model.revision to an exact commit hash from the model hub.
+#   2. Check the model licence on its model card fits your (commercial) use.
+#   3. Run the memory smoke tests (README: "Hardware smoke tests").
+#   4. Run `bst selftest` with the docker backend; it must report secure_sandbox = true.
+# RTX 50-series (Blackwell, sm_120) requires a CUDA 12.8+ PyTorch build (torch >= 2.7).
+workspace = "../runs/rtx5060ti_3b"
+seed = 1234
+
+[base_model]
+name = "Qwen/Qwen2.5-Coder-3B-Instruct"   # example; any open-weight code model you are licensed to fine-tune
+revision = ""                              # REQUIRED: pin a commit hash; the controller refuses to run unpinned
+
+[tasks]
+source = "/srv/bst/tasks/tasks_v1.jsonl"   # keep task files (with hidden tests) in a controller-only directory
+split_salt = "v1"
+ratios = [0.64, 0.16, 0.20]               # 500 families -> 320 / 80 / 100
+replay = "/srv/bst/replay/trusted_replay_v1.jsonl"
+replay_ratio = 0.5
+[tasks.regression_suites]
+core = "/srv/bst/regression/core_v1.jsonl"
+
+[generation]
+backend = "hf"
+candidates_per_task = 4
+temperature = 0.8
+top_p = 0.95
+max_new_tokens = 1024
+load_in_4bit = true
+
+[verifier]
+backend = "docker"
+docker_image = "python:3.12-slim"          # pin by digest in production
+docker_runtime = ""                         # "runsc" if gVisor is installed
+wall_s = 5.0
+cpu_s = 4
+memory_mb = 512
+max_procs = 32
+max_output_bytes = 65536
+workers = 4
+
+[dataset]
+max_per_task = 1
+
+[training]
+backend = "hf"
+strategy = "retrain_from_base"
+learning_rate = 5e-5
+lr_sweep = [2e-5, 5e-5, 1e-4]
+lora_r = 16
+lora_alpha = 32
+lora_dropout = 0.05
+max_seq_len = 2048
+micro_batch_size = 1
+grad_accum = 16
+epochs = 1
+gradient_checkpointing = true
+bf16 = true
+
+[evaluation]
+samples_per_task = 1
+temperature = 0.0
+max_new_tokens = 1024
+
+[promotion]
+auto_promote = false          # keep false until one full cycle incl. rollback has been verified
+min_net_wins = 2
+alpha = 0.05
+regression_tolerance = 0
+require_selftest = true
+require_secure_sandbox = true
+
+[sealed]
+max_uses = 3
