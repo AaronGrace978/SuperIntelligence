@@ -37,6 +37,22 @@ def main(argv=None) -> int:
     mp = sub.add_parser("manifest", help="print a round's manifest")
     mp.add_argument("round", type=int)
     sub.add_parser("consistency", help="check registry invariants and artifact hashes")
+    sub.add_parser("doctor", help="check this PC for everything a real run needs (changes nothing)")
+    qs = sub.add_parser("quickstart", help="pin + download a model and write a ready-to-run config")
+    qs.add_argument("model", nargs="?", default="qwen2.5-coder-3b",
+                    help="preset (qwen2.5-coder-1.5b | qwen2.5-coder-3b | qwen2.5-coder-7b) or owner/name")
+    qs.add_argument("--local-path", help="use a model folder you already downloaded (safetensors, not GGUF)")
+    qs.add_argument("--no-download", action="store_true", help="pin and write the config only")
+    sub.add_parser("presets", help="list quickstart model presets")
+    ch = sub.add_parser("chat", help="talk to a model (base or any registered adapter)")
+    ch.add_argument("model_id", nargs="?", help="default: the current model")
+    ch.add_argument("--prompt", help="one question (otherwise an interactive session)")
+    ch.add_argument("--compare-base", action="store_true", help="also answer with the adapter switched off")
+    ch.add_argument("--max-new-tokens", type=int, default=512)
+    ex = sub.add_parser("export", help="merge an accepted model and (optionally) load it into Ollama")
+    ex.add_argument("model_id", nargs="?", help="default: the current model")
+    ex.add_argument("--ollama", metavar="NAME", help="run `ollama create NAME` (e.g. workbot-muscle)")
+    ex.add_argument("--quantize", default="q4_K_M")
     bp = sub.add_parser("budget", help="print task/token/storage arithmetic (not a benchmark)")
     bp.add_argument("--families", type=int, default=500)
     bp.add_argument("--k", type=int, default=4)
@@ -46,6 +62,23 @@ def main(argv=None) -> int:
         from .budget import budget
         _print(budget(args.families, k=args.k))
         return 0
+    if args.cmd == "presets":
+        from .easy import PRESETS
+        _print(PRESETS)
+        return 0
+    if args.cmd == "quickstart":
+        from .easy import quickstart
+        try:
+            _print(quickstart(args.model, download=not args.no_download, local_path=args.local_path))
+        except (ValueError, RuntimeError, OSError, ImportError) as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+        return 0
+    if args.cmd == "doctor":
+        from .easy import doctor
+        res = doctor(load_config(args.config) if args.config else None)
+        _print(res)
+        return 0 if res["ready_for_real_runs"] else 1
 
     overrides = {"workspace": args.workspace} if args.workspace else None
     cfg = load_config(args.config, overrides)
@@ -77,6 +110,13 @@ def main(argv=None) -> int:
             _print(ctl.confirm_sealed(args.model_id))
         elif args.cmd == "status":
             _print(ctl.status())
+        elif args.cmd == "chat":
+            res = ctl.chat(args.model_id or ctl.reg.current_model(), [args.prompt] if args.prompt else None,
+                           compare_base=args.compare_base, max_new_tokens=args.max_new_tokens)
+            if res is not None:
+                _print(res)
+        elif args.cmd == "export":
+            _print(ctl.export(args.model_id or ctl.reg.current_model(), args.ollama, args.quantize))
         elif args.cmd == "manifest":
             _print(ctl.round_manifest(args.round))
         elif args.cmd == "consistency":

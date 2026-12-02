@@ -141,3 +141,26 @@ td.mono { font-family: var(--mono); }
 
 @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; overflow: auto; } }
 @media (prefers-reduced-motion: no-preference) { button { transition: border-color .12s; } }
+
+.content { gap: 12px; }
+.tabs { display: flex; gap: 6px; }
+.tabs button[aria-selected="true"] { border-color: var(--gold); color: var(--gold-2); background: #1f1a0f; }
+.tab { display: flex; flex-direction: column; gap: 16px; }
+.tab[hidden] { display: none; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.doctor { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.doctor li { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; font-size: 13px; }
+.doctor .y { color: var(--ok); } .doctor .n { color: var(--bad); } .doctor .o { color: var(--warn); }
+.doctor .fix { grid-column: 2; color: var(--warn); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.doctor .det { color: var(--muted); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.preset { text-align: left; display: grid; gap: 4px; }
+.preset.active { border-color: var(--gold); background: #1f1a0f; }
+.preset b { font-size: 14px; }
+.preset span { font-size: 12px; color: var(--muted); }
+select, textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+textarea { width: 100%; margin-top: 10px; resize: vertical; font-family: var(--mono); font-size: 13px; }
+#ollama-name { width: 240px; }
+.answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-top: 12px; }
+.answers pre { margin: 0; white-space: pre-wrap; font-family: var(--mono); font-size: 12px; }
+.ready { color: var(--ok); font-weight: 600; } .notready { color: var(--warn); font-weight: 600; }

@@ -80,12 +80,71 @@
     </aside>
 
     <section class="content">
-      <div class="card rounds-card">
-        <h2>Rounds</h2>
-        <div id="rounds" class="rounds"><p class="muted">No rounds yet.</p></div>
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="setup">1 · Setup</button>
+        <button role="tab" data-tab="review">2 · Review</button>
+        <button role="tab" data-tab="try">3 · Try it</button>
+      </nav>
+
+      <div class="tab" id="tab-setup" hidden>
+        <div class="card">
+          <h2>Step 1 · Check this PC</h2>
+          <p class="muted small">Checks Python, Docker, PyTorch + CUDA, your GPU, the training packages and the model. Changes nothing.</p>
+          <button id="btn-doctor" class="primary">Run check</button>
+          <ul id="doctor" class="doctor"></ul>
+        </div>
+        <div class="card">
+          <h2>Step 2 · Get a model</h2>
+          <p class="muted small">Downloads the model and pins its exact version, or uses a folder you already downloaded. Then writes a ready config and selects it.</p>
+          <div id="presets" class="presets"></div>
+          <div class="row">
+            <button id="btn-quickstart" class="primary">Download &amp; set up</button>
+            <span class="muted small">or</span>
+            <button id="btn-local-model">Use a folder I already downloaded…</button>
+          </div>
+          <div id="quickstart-result" class="box" hidden></div>
+        </div>
+        <div class="card">
+          <h2>Step 3 · First run</h2>
+          <p class="muted small">Init registers the model as the immutable base. Self-test proves the sandbox rejects cheating. Run round generates, verifies, trains and evaluates. Then review it in the Review tab.</p>
+          <div class="row">
+            <button data-cmd="init">Init workspace</button>
+            <button data-cmd="selftest">Verifier self-test</button>
+            <button data-cmd="round" class="primary">Run round</button>
+          </div>
+        </div>
       </div>
-      <div id="detail" class="card detail">
-        <p class="muted">Select a round to review it.</p>
+
+      <div class="tab" id="tab-review" hidden>
+        <div class="card rounds-card">
+          <h2>Rounds</h2>
+          <div id="rounds" class="rounds"><p class="muted">No rounds yet.</p></div>
+        </div>
+        <div id="detail" class="card detail">
+          <p class="muted">Select a round to review it.</p>
+        </div>
+      </div>
+
+      <div class="tab" id="tab-try" hidden>
+        <div class="card">
+          <h2>Talk to a model</h2>
+          <div class="row">
+            <label for="chat-model" class="small muted">Model</label>
+            <select id="chat-model"></select>
+            <label class="small"><input id="chat-compare" type="checkbox" checked /> also answer with the base model</label>
+          </div>
+          <textarea id="chat-prompt" rows="4" maxlength="4000" placeholder="Write a Python function that checks whether a string is a palindrome."></textarea>
+          <div class="row"><button id="btn-chat" class="primary">Ask</button><span class="muted small">Loads the model on the GPU, so the first answer takes a while. Answers are greedy (deterministic).</span></div>
+          <div id="chat-out" class="answers"></div>
+        </div>
+        <div class="card">
+          <h2>Use it in WorkBot (Ollama)</h2>
+          <p class="muted small">Merges an <b>accepted</b> model into full weights and runs <code>ollama create</code>. In WorkBot, turn on <b>Local muscle model</b> and use the same name.</p>
+          <div class="row">
+            <input id="ollama-name" type="text" value="workbot-muscle" maxlength="96" />
+            <button id="btn-export">Export current model to Ollama</button>
+          </div>
+        </div>
       </div>
     </section>
   </main>

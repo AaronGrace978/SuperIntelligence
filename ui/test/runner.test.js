@@ -75,3 +75,33 @@ test('runBst runs the real CLI (budget) against this repo', async (t) => {
 test('runBst refuses a folder without bst/', async () => {
   await assert.rejects(runBst('budget', {}, { repoDir: '/nonexistent' }), /SuperIntelligence folder/);
 });
+
+test('quickstart: preset whitelist or an absolute local folder', () => {
+  assert.deepEqual(buildArgv('quickstart', { preset: 'qwen2.5-coder-3b' }, {}), ['-m', 'bst', 'quickstart', 'qwen2.5-coder-3b']);
+  assert.throws(() => buildArgv('quickstart', { preset: 'evil/model' }, {}), /preset/);
+  const abs = path.resolve('/models/Qwen2.5-Coder-3B-Instruct');
+  assert.deepEqual(buildArgv('quickstart', { localPath: abs }, {}).slice(-1), [`--local-path=${abs}`]);
+  assert.throws(() => buildArgv('quickstart', { localPath: 'relative/dir' }, {}), /absolute/);
+  assert.throws(() => buildArgv('quickstart', { localPath: `${abs}\n--x` }, {}), /absolute/);
+});
+
+test('chat: prompt is passed with = so it can never become a flag', () => {
+  const argv = buildArgv('chat', { modelId: 'adp-r0001', prompt: '--force', compareBase: true }, S);
+  assert.deepEqual(argv.slice(-4), ['chat', 'adp-r0001', '--prompt=--force', '--compare-base']);
+  assert.throws(() => buildArgv('chat', { modelId: 'base', prompt: '   ' }, S), /prompt/);
+  assert.throws(() => buildArgv('chat', { modelId: 'base', prompt: 'x'.repeat(4001) }, S), /prompt/);
+});
+
+test('export: needs a valid Ollama name and confirmation', () => {
+  assert.deepEqual(buildArgv('export', { modelId: 'adp-r0001', ollamaName: 'workbot-muscle' }, S).slice(-4),
+    ['export', 'adp-r0001', '--ollama', 'workbot-muscle']);
+  for (const bad of ['Workbot', 'a b', '-x', 'x;rm', '']) {
+    assert.throws(() => buildArgv('export', { modelId: 'adp-r0001', ollamaName: bad }, S), /Ollama/);
+  }
+  assert.equal(typeof COMMANDS.export.confirm, 'function');
+});
+
+test('doctor passes the config only when one is set', () => {
+  assert.deepEqual(buildArgv('doctor', {}, {}), ['-m', 'bst', 'doctor']);
+  assert.deepEqual(buildArgv('doctor', {}, S), ['-m', 'bst', '-c', S.configPath, 'doctor']);
+});

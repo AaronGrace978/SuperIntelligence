@@ -71,6 +71,18 @@ verifier-backed reward function for use after an SFT/RFT baseline exists. No GRP
 
 A microVM backend (for example Firecracker) can implement the same `Sandbox.run` interface. It is not included.
 
+## The easy path (Windows)
+
+1. Install **Python 3.12**, **Git**, **Docker Desktop** (running) and a current **NVIDIA driver**.
+2. Clone this repo outside OneDrive (e.g. `C:\AI\SuperIntelligence`), then in PowerShell, inside it:
+   ```bash
+   .\setup.ps1 -Gpu
+   ```
+   If you already downloaded the model, add `-ModelFolder "C:\AI\models\Qwen2.5-Coder-3B-Instruct"`.
+3. Install **SuperIntelligence Console** from [Releases](https://github.com/AaronGrace978/SuperIntelligence/releases), choose the repo folder, and follow its tabs: **Setup** (check PC, get model, first run), **Review** (gate results, promote or roll back), **Try it** (talk to the model, export to Ollama for WorkBot).
+
+The same steps from the CLI: `bst doctor`, `bst quickstart` (or `bst quickstart --local-path DIR`), then `init`, `selftest`, `round`, `promote`, `chat --compare-base`, `export --ollama workbot-muscle`.
+
 ## Desktop console (Electron)
 
 `ui/` holds a review console built on Electron 45.5.0. It shows lineage, rounds, gate checks, paired per-task results and hashes, and runs the same `bst` commands as the CLI. **Promote** and **Roll back** need a written reason and a confirmation. Windows builds are published from the `ui-v*` tags under [Releases](https://github.com/AaronGrace978/SuperIntelligence/releases). See [`ui/README.md`](ui/README.md).

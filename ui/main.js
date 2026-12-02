@@ -80,6 +80,14 @@ ipcMain.handle('settings:pick', async (_e, which) => {
   return settings[which];
 });
 
+ipcMain.handle('dialog:model-folder', async () => {
+  const res = await dialog.showOpenDialog(win, {
+    title: 'Choose the downloaded model folder (the one with .safetensors files, not GGUF)',
+    properties: ['openDirectory'],
+  });
+  return res.canceled ? null : res.filePaths[0] || null;
+});
+
 ipcMain.handle('settings:reset-python', () => {
   settings.python = '';
   saveSettings(settings);
@@ -120,6 +128,15 @@ ipcMain.handle('bst:run', async (_e, command, args) => {
     send('meta', `$ bst ${command}`);
     const res = await runBst(command, args, settings, send);
     send('meta', `exit ${res.code}`);
+    // quickstart writes a config inside <repo>/configs; switch to it automatically.
+    if (command === 'quickstart' && res.code === 0 && res.json && typeof res.json.config_path === 'string') {
+      const cfg = path.resolve(res.json.config_path);
+      const configsDir = path.resolve(settings.repoDir, 'configs') + path.sep;
+      if (cfg.startsWith(configsDir) && cfg.endsWith('.toml')) {
+        settings.configPath = cfg;
+        saveSettings(settings);
+      }
+    }
     return { id, code: res.code, json: res.json, stderr: res.stderr.slice(-4000) };
   } finally {
     if (spec.mutates) busy = null;

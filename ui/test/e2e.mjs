@@ -86,6 +86,21 @@ try {
   await page.click('#btn-reproduce');
   step(await waitToast(/reproduced exactly/));
   await page.screenshot({ path: path.join(shots, '04-rolled-back.png') });
+
+  // Setup tab: the PC check renders a checklist with fixes.
+  await page.click('[data-tab="setup"]');
+  await page.click('#btn-doctor');
+  await page.locator('#doctor li').nth(3).waitFor({ timeout: 60000 });
+  step(`doctor: ${await page.locator('#doctor li').first().textContent()}`);
+  await page.locator('.preset').first().waitFor();
+  await page.screenshot({ path: path.join(shots, '05-setup.png') });
+
+  // Try it tab: a dry-run config has no real model, and chat says so instead of pretending.
+  await page.click('[data-tab="try"]');
+  await page.fill('#chat-prompt', 'Write a palindrome checker.');
+  await page.click('#btn-chat');
+  step(await waitToast(/needs a real model/));
+  await page.screenshot({ path: path.join(shots, '06-try.png') });
   ok = true;
 } finally {
   await app.close();

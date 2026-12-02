@@ -95,7 +95,7 @@ class Controller:
         b = self.cfg["base_model"]
         if b.get("local_path"):
             p = resolve_path(self.cfg, b["local_path"])
-            return {"source": str(p), "revision": None, "sha256": sha256_tree(p), "kind": "local"}
+            return {"source": str(p), "revision": None, "sha256": sha256_tree(p, skip_hidden=True), "kind": "local"}
         if not b.get("name"):
             raise ControllerError("base_model.name or base_model.local_path is required")
         if self.cfg["generation"]["backend"] == "hf" and not b.get("revision"):
@@ -502,6 +502,75 @@ class Controller:
             "sealed_uses": len(self.reg.events("sealed_use")),
             "environment": {"python": platform.python_version(), "bst": __version__},
         }
+
+    # using models --------------------------------------------------------------
+    def _require_real(self, what: str) -> None:
+        if self.cfg["generation"]["backend"] != "hf":
+            raise ControllerError(f"{what} needs a real model: this config uses '{self.cfg['generation']['backend']}' "
+                                  "generation (dry run). Use a config from `bst quickstart`.")
+
+    def chat(self, model_id: str, prompts: list[str] | None, compare_base: bool = False,
+             max_new_tokens: int = 512) -> dict | None:
+        """Talk to a registered model. prompts=None -> interactive session in this terminal."""
+        import subprocess
+        import sys
+        self._require_real("chat")
+        self.verify_artifact(model_id)
+        ref = self.model_ref(model_id)
+        work = self.ws / "tmp" / "chat"
+        work.mkdir(parents=True, exist_ok=True)
+        spec = {"model": ref, "prompts": prompts or [], "interactive": prompts is None,
+                "compare_base": compare_base, "max_new_tokens": max_new_tokens,
+                "load_in_4bit": bool(self.cfg["generation"].get("load_in_4bit", True)),
+                "output": str(work / "chat_output.json")}
+        (work / "chat_spec.json").write_text(json.dumps(spec, indent=2))
+        subprocess.run([sys.executable, "-m", "bst.worker", "chat", str(work / "chat_spec.json")], check=True)
+        if prompts is None:
+            return None
+        return json.loads((work / "chat_output.json").read_text())
+
+    def export(self, model_id: str, ollama_name: str | None = None, quantize: str = "q4_K_M") -> dict:
+        """Merge an ACCEPTED model into BF16 safetensors, write an Ollama Modelfile, optionally `ollama create`."""
+        import re
+        import shutil
+        import subprocess
+        m = self.reg.model(model_id)
+        if not m:
+            raise ControllerError(f"unknown model {model_id}")
+        if m["kind"] != "base" and m["status"] != "accepted":
+            raise ControllerError(f"{model_id} has status {m['status']!r}; only accepted models can be exported")
+        if m["meta"].get("real_training") is False or m["meta"].get("real_merge") is False:
+            raise ControllerError(f"{model_id} is a dry-run placeholder; there are no weights to export")
+        if ollama_name and not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}(:[a-z0-9._-]{1,32})?", ollama_name):
+            raise ControllerError("Ollama model names are lowercase letters, digits, '.', '_', '-' (optional :tag)")
+        self.verify_artifact(model_id)
+        ref = self.model_ref(model_id)
+        if ref["adapter"]:
+            out_dir = self.ws / "exports" / f"{model_id}-bf16"
+            if not (out_dir / "config.json").exists():
+                self._require_real("export")
+                self.trainer.merge({**ref, "adapter": None}, Path(ref["adapter"]), out_dir)
+        else:
+            out_dir = Path(ref["merged_path"] or ref["base"])
+            if not out_dir.is_dir():
+                raise ControllerError("the base is a Hugging Face id, not a local folder; nothing to export")
+        modelfile = self.ws / "exports" / f"{model_id}.Modelfile"
+        modelfile.parent.mkdir(parents=True, exist_ok=True)
+        modelfile.write_text(f"FROM {out_dir.resolve().as_posix()}\nPARAMETER temperature 0.2\n")
+        result = {"model_id": model_id, "weights": str(out_dir), "modelfile": str(modelfile), "ollama": None}
+        if ollama_name:
+            exe = shutil.which("ollama")
+            if not exe:
+                raise ControllerError("ollama is not on PATH; install it from ollama.com, or run the printed command later")
+            cmd = [exe, "create", ollama_name, "-f", str(modelfile), "--quantize", quantize]
+            p = subprocess.run(cmd, capture_output=True, text=True)
+            result["ollama"] = {"name": ollama_name, "command": " ".join(cmd), "returncode": p.returncode,
+                                "output": (p.stdout + p.stderr)[-2000:]}
+            if p.returncode != 0:
+                raise ControllerError(f"ollama create failed: {(p.stdout + p.stderr)[-500:]}")
+        self.reg.event("export", model_id, {k: v for k, v in result.items() if k != "ollama"} |
+                       {"ollama_name": ollama_name})
+        return result
 
     def round_manifest(self, round_no: int) -> dict:
         row = next((r for r in self.reg.rounds() if r["round"] == round_no), None)

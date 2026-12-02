@@ -22,12 +22,54 @@ function modelArg(id) {
   return id;
 }
 
+const PRESETS = ['qwen2.5-coder-1.5b', 'qwen2.5-coder-3b', 'qwen2.5-coder-7b'];
+const OLLAMA_NAME = /^[a-z0-9][a-z0-9._-]{0,63}(:[a-z0-9._-]{1,32})?$/;
+
+function promptArg(prompt) {
+  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 4000 || prompt.includes('\0')) {
+    throw new Error('prompt must be 1-4000 characters');
+  }
+  return `--prompt=${prompt}`; // '=' form: a prompt starting with '-' can never be read as a flag
+}
+
+function localPathArg(p) {
+  if (typeof p !== 'string' || !p.trim() || p.length > 1024 || /[\0\r\n]/.test(p) || !path.isAbsolute(p.trim())) {
+    throw new Error('choose an absolute model folder path');
+  }
+  return `--local-path=${p.trim()}`;
+}
+
 // name -> { mutates, confirm?, build(args) -> argv after the subcommand }
 const COMMANDS = {
   status: { mutates: false, build: () => [] },
   consistency: { mutates: false, build: () => [] },
   'check-splits': { mutates: false, build: () => [] },
   budget: { mutates: false, noConfig: true, build: () => [] },
+  presets: { mutates: false, noConfig: true, build: () => [] },
+  doctor: { mutates: false, optionalConfig: true, build: () => [] },
+  quickstart: {
+    mutates: true,
+    noConfig: true,
+    build: (a) => {
+      if (a && a.localPath) return [localPathArg(a.localPath)];
+      if (!a || !PRESETS.includes(a.preset)) throw new Error('choose a model preset');
+      return [a.preset];
+    },
+  },
+  chat: {
+    mutates: true, // holds the GPU
+    build: (a) => [modelArg(a && a.modelId), promptArg(a && a.prompt), ...(a && a.compareBase === true ? ['--compare-base'] : [])],
+  },
+  export: {
+    mutates: true,
+    confirm: (a) => `Merge ${a.modelId} and create the Ollama model "${a.ollamaName}"?\n\nThis writes full BF16 weights (several GB) to the runs folder.`,
+    build: (a) => {
+      if (!a || typeof a.ollamaName !== 'string' || !OLLAMA_NAME.test(a.ollamaName)) {
+        throw new Error('Ollama name: lowercase letters, digits, . _ - (optional :tag)');
+      }
+      return [modelArg(a.modelId), '--ollama', a.ollamaName];
+    },
+  },
   manifest: {
     mutates: false,
     build: (a) => {
@@ -80,7 +122,9 @@ function buildArgv(command, args, settings) {
   const spec = getSpec(command);
   const rest = spec.build(args || {});
   const argv = ['-m', 'bst'];
-  if (!spec.noConfig) {
+  if (spec.optionalConfig) {
+    if (settings.configPath) argv.push('-c', settings.configPath);
+  } else if (!spec.noConfig) {
     if (!settings.configPath) throw new Error('choose a config file first');
     argv.push('-c', settings.configPath);
   }
@@ -132,4 +176,4 @@ function runBst(command, args, settings, onLine) {
   });
 }
 
-module.exports = { COMMANDS, getSpec, buildArgv, runBst, defaultPython, parseJson, reasonArg, modelArg };
+module.exports = { PRESETS, COMMANDS, getSpec, buildArgv, runBst, defaultPython, parseJson, reasonArg, modelArg };

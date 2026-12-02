@@ -34,13 +34,20 @@ def sha256_file(path: str | Path, chunk: int = 1 << 20) -> str:
     return h.hexdigest()
 
 
-def sha256_tree(path: str | Path) -> str:
-    """Hash a file or a directory tree (relative paths + file contents)."""
+def sha256_tree(path: str | Path, skip_hidden: bool = False) -> str:
+    """Hash a file or a directory tree (relative paths + file contents).
+
+    skip_hidden ignores files under dot-directories or named with a leading dot
+    (e.g. a model folder's .cache download metadata, .gitattributes).
+    """
     p = Path(path)
     if p.is_file():
         return sha256_file(p)
     h = hashlib.sha256()
-    for f in sorted(x for x in p.rglob("*") if x.is_file()):
+    files = (x for x in p.rglob("*") if x.is_file())
+    if skip_hidden:
+        files = (x for x in files if not any(part.startswith(".") for part in x.relative_to(p).parts))
+    for f in sorted(files):
         rel = f.relative_to(p).as_posix()
         h.update(rel.encode("utf-8") + b"\0" + sha256_file(f).encode("ascii") + b"\n")
     return h.hexdigest()

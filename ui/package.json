@@ -1,7 +1,7 @@
 {
   "name": "bst-console",
   "productName": "SuperIntelligence Console",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Review console for bst, the bounded, verifier-gated self-training controller",
   "main": "main.js",
   "author": "AaronGrace978",

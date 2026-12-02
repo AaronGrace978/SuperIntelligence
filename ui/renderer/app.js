@@ -3,7 +3,7 @@
 // All data from the registry/manifests is rendered with textContent, never innerHTML.
 
 const $ = (id) => document.getElementById(id);
-const state = { status: null, selectedRound: null, busy: false };
+const state = { status: null, selectedRound: null, busy: false, preset: 'qwen2.5-coder-3b', tab: null };
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -43,13 +43,13 @@ function log(stream, line) {
 function setBusy(on) {
   state.busy = on;
   $('busy').hidden = !on;
-  for (const b of document.querySelectorAll('[data-cmd], #btn-rollback, #btn-reproduce, #btn-sealed, .promote-btn')) {
+  for (const b of document.querySelectorAll('[data-cmd], #btn-rollback, #btn-reproduce, #btn-sealed, .promote-btn, #btn-quickstart, #btn-local-model, #btn-chat, #btn-export')) {
     b.disabled = on;
   }
 }
 
 async function run(command, args = {}, { quiet = false } = {}) {
-  const mutating = !['status', 'manifest', 'budget', 'consistency', 'check-splits'].includes(command);
+  const mutating = !['status', 'manifest', 'budget', 'consistency', 'check-splits', 'doctor', 'presets'].includes(command);
   if (mutating) setBusy(true);
   try {
     const res = await bst.run(command, args);
@@ -82,9 +82,17 @@ async function loadSettings() {
   return s;
 }
 
+/* ---------- tabs ---------- */
+function showTab(name) {
+  state.tab = name;
+  for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  for (const t of document.querySelectorAll('.tab')) t.hidden = t.id !== `tab-${name}`;
+}
+
 /* ---------- status ---------- */
 async function refresh() {
   const s = await loadSettings();
+  if (!state.tab) showTab(s.configPath ? 'review' : 'setup');
   if (!s.repoDir || !s.configPath) {
     renderEmpty('Choose your SuperIntelligence folder and a config (for a first look: configs/dryrun.toml, or configs/dryrun_docker.toml on Windows), then Init workspace.');
     return;
@@ -119,6 +127,11 @@ function renderStatus() {
     el('td', { text: m.kind }),
     el('td', {}, el('span', { class: `pill ${m.status}`, text: m.status })),
   )));
+  const sel = $('chat-model');
+  const keep = sel.value;
+  sel.replaceChildren(...st.models.filter((m) => !['rejected', 'rolled_back'].includes(m.status))
+    .map((m) => el('option', { value: m.id, text: `${m.id} (${m.status})` })));
+  sel.value = st.models.some((m) => m.id === keep) ? keep : st.current;
   if (!st.rounds.length) {
     $('rounds').replaceChildren(el('p', { class: 'muted', text: 'No rounds yet. Run the verifier self-test, then Run round.' }));
     $('detail').replaceChildren(el('p', { class: 'muted', text: 'Select a round to review it.' }));
@@ -255,9 +268,81 @@ function renderRound({ manifest: m, manifest_sha256: msha, candidate_status: cst
   $('detail').replaceChildren(...parts);
 }
 
+/* ---------- setup: doctor + model ---------- */
+async function runDoctor() {
+  const res = await run('doctor', {}, { quiet: true });
+  const j = res && res.json;
+  if (!j) { toast('Check failed to run: is Python with bst installed? See the log.', true); return; }
+  $('doctor').replaceChildren(
+    el('li', {}, el('span', { class: j.ready_for_real_runs ? 'y' : 'o', text: j.ready_for_real_runs ? '✓' : '!' }),
+      el('span', { class: j.ready_for_real_runs ? 'ready' : 'notready',
+        text: j.ready_for_real_runs ? 'Ready for real runs' : 'Not ready yet: fix the red items, then run the check again' })),
+    ...j.checks.map((c) => el('li', {},
+      el('span', { class: c.ok ? 'y' : (c.required ? 'n' : 'o'), text: c.ok ? '✓' : (c.required ? '✗' : '•') }),
+      el('span', {}, el('b', { text: c.name }), ' ', el('span', { class: 'det', text: c.detail })),
+      c.fix ? el('span', { class: 'fix', text: `→ ${c.fix}` }) : null)));
+}
+
+async function loadPresets() {
+  const res = await run('presets', {}, { quiet: true });
+  const p = (res && res.json) || {};
+  $('presets').replaceChildren(...Object.entries(p).map(([key, v]) => el('button', {
+    class: `preset${state.preset === key ? ' active' : ''}`,
+    onclick: () => { state.preset = key; loadPresets(); },
+  }, el('b', { text: v.name.split('/')[1] }), el('span', { text: v.size }), el('span', { text: v.note }),
+  el('span', { text: `Licence: ${v.licence}` }))));
+}
+
+function showQuickstart(j) {
+  const box = $('quickstart-result');
+  box.hidden = false;
+  box.replaceChildren(el('h4', { text: 'Model ready' }), el('dl', { class: 'kv' },
+    el('dt', { text: 'model' }), el('dd', { text: j.model }),
+    j.revision ? [el('dt', { text: 'pinned revision' }), el('dd', { text: j.revision })] : null,
+    el('dt', { text: 'weights' }), el('dd', { text: j.downloaded_to || '—' }),
+    el('dt', { text: 'config (selected)' }), el('dd', { text: j.config_path }),
+    el('dt', { text: 'licence' }), el('dd', { text: j.licence })),
+  ...(j.warnings || []).map((w) => el('div', { class: 'banner warn', text: w })),
+  el('p', { class: 'small muted', text: 'Next: Step 3 below (Init, Self-test, Run round).' }));
+}
+
+async function quickstartWith(args) {
+  toast('Setting up the model… a first download can take several minutes.');
+  const res = await run('quickstart', args);
+  if (res && res.json && !res.failed) { showQuickstart(res.json); toast('Model ready and config selected'); state.selectedRound = null; refresh(); }
+}
+
+/* ---------- try it ---------- */
+async function ask() {
+  const modelId = $('chat-model').value;
+  const prompt = $('chat-prompt').value;
+  if (!modelId) { toast('Init the workspace first (Setup tab).', true); return; }
+  $('chat-out').replaceChildren(el('p', { class: 'muted', text: `Loading ${modelId} and thinking…` }));
+  const res = await run('chat', { modelId, prompt, compareBase: $('chat-compare').checked });
+  if (!res || res.failed || !res.json) { $('chat-out').replaceChildren(); return; }
+  const r = res.json.results[0];
+  $('chat-out').replaceChildren(
+    el('div', { class: 'box' }, el('h4', { text: res.json.model }), el('pre', { text: r.answer })),
+    r.base_answer !== undefined && r.base_answer !== null
+      ? el('div', { class: 'box' }, el('h4', { text: 'base (adapter off)' }), el('pre', { text: r.base_answer })) : null);
+}
+
 /* ---------- wiring ---------- */
 function wire() {
   bst.onLog(({ stream, line }) => log(stream, line));
+  for (const b of document.querySelectorAll('[data-tab]')) b.addEventListener('click', () => showTab(b.dataset.tab));
+  $('btn-doctor').addEventListener('click', runDoctor);
+  $('btn-quickstart').addEventListener('click', () => quickstartWith({ preset: state.preset }));
+  $('btn-local-model').addEventListener('click', async () => {
+    const folder = await bst.pickModelFolder();
+    if (folder) quickstartWith({ localPath: folder });
+  });
+  $('btn-chat').addEventListener('click', ask);
+  $('btn-export').addEventListener('click', async () => {
+    if (!state.status) return;
+    const res = await run('export', { modelId: state.status.current, ollamaName: $('ollama-name').value.trim() });
+    if (res && res.json && !res.failed) toast(`Ollama model "${res.json.ollama.name}" created. Select it in WorkBot as the local muscle model.`);
+  });
 
   for (const b of document.querySelectorAll('[data-pick]')) {
     b.addEventListener('click', async () => {
@@ -277,7 +362,7 @@ function wire() {
       if (!res || res.failed) { if (cmd === 'consistency' || cmd === 'check-splits') refresh(); return; }
       const j = res.json || {};
       if (cmd === 'selftest') toast(`Self-test ${j.passed ? 'PASSED' : 'FAILED'} · secure sandbox: ${j.secure_sandbox}`, !j.passed);
-      else if (cmd === 'round') { state.selectedRound = j.round; toast(`Round ${j.round}: ${j.decision && j.decision.action}`); }
+      else if (cmd === 'round') { state.selectedRound = j.round; showTab('review'); toast(`Round ${j.round}: ${j.decision && j.decision.action}`); }
       else if (cmd === 'consistency') toast(j.consistent ? 'Registry consistent' : `Problems:\n${(j.problems || []).join('\n')}`, !j.consistent);
       else if (cmd === 'check-splits') toast(j.clean ? 'Splits clean: no leakage' : `Leakage:\n${(j.issues || []).slice(0, 5).join('\n')}`, !j.clean);
       else if (cmd === 'init') toast('Workspace initialised');
@@ -307,4 +392,5 @@ function wire() {
 }
 
 wire();
+loadPresets();
 refresh();

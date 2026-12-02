@@ -5,6 +5,7 @@ generation and training are never resident on the GPU at the same time.
     python -m bst.worker train    SPEC.json
     python -m bst.worker merge    SPEC.json
     python -m bst.worker memcheck SPEC.json   # phase: train | generate
+    python -m bst.worker chat     SPEC.json
 
 Requires the ``gpu`` extra (torch, transformers, peft, trl, bitsandbytes,
 datasets). Imports are deferred so the controller runs without them.
@@ -143,6 +144,46 @@ def cmd_merge(spec: dict) -> None:
     Path(spec["metrics_out"]).write_text(json.dumps({"backend": "hf", "merged": True}))
 
 
+def cmd_chat(spec: dict) -> None:
+    """Greedy answers from a model (optionally also from its base, with the adapter switched off)."""
+    import contextlib
+
+    import torch
+
+    from .prompts import render_chat
+
+    model, tok, _ = _load_model(spec["model"], spec.get("load_in_4bit", True))
+    model.eval()
+    has_adapter = bool(spec["model"].get("adapter")) and hasattr(model, "disable_adapter")
+
+    def answer(text: str, use_adapter: bool = True) -> str:
+        enc = tok(render_chat(tok, text), return_tensors="pt").to(model.device)
+        ctx = contextlib.nullcontext() if use_adapter or not has_adapter else model.disable_adapter()
+        with torch.no_grad(), ctx:
+            out = model.generate(**enc, do_sample=False, max_new_tokens=int(spec.get("max_new_tokens", 512)),
+                                 pad_token_id=tok.pad_token_id)
+        return tok.decode(out[0, enc["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+
+    if spec.get("interactive"):
+        print(f"Chatting with {spec['model']['id']} (greedy). Empty line or 'exit' quits.", flush=True)
+        while True:
+            try:
+                text = input("\nyou> ").strip()
+            except EOFError:
+                break
+            if not text or text.lower() in ("exit", "quit"):
+                break
+            print(f"\n{spec['model']['id']}> {answer(text)}", flush=True)
+        return
+    results = []
+    for text in spec["prompts"]:
+        row = {"prompt": text, "answer": answer(text)}
+        if spec.get("compare_base") and has_adapter:
+            row["base_answer"] = answer(text, use_adapter=False)
+        results.append(row)
+    Path(spec["output"]).write_text(json.dumps({"model": spec["model"]["id"], "results": results, **_peak_mem()}))
+
+
 def cmd_memcheck(spec: dict) -> None:
     """Measure peak CUDA memory for ONE max-length training step, or for generation
     at the intended rollout length. Run each phase in its own process."""
@@ -183,7 +224,8 @@ def cmd_memcheck(spec: dict) -> None:
         sys.exit(1)
 
 
-COMMANDS = {"generate": cmd_generate, "train": cmd_train, "merge": cmd_merge, "memcheck": cmd_memcheck}
+COMMANDS = {"generate": cmd_generate, "train": cmd_train, "merge": cmd_merge, "memcheck": cmd_memcheck,
+            "chat": cmd_chat}
 
 
 def main(argv=None) -> None:
