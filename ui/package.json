@@ -1,0 +1,36 @@
+{
+  "name": "bst-console",
+  "productName": "SuperIntelligence Console",
+  "version": "0.1.0",
+  "description": "Review console for bst, the bounded, verifier-gated self-training controller",
+  "main": "main.js",
+  "author": "AaronGrace978",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "test:e2e": "node test/e2e.mjs",
+    "dist:win": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.aarongrace978.superintelligence.console",
+    "productName": "SuperIntelligence Console",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "bst-runner.js", "renderer/**", "package.json"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "SuperIntelligence-Console-Setup-${version}.${ext}"
+    },
+    "portable": { "artifactName": "SuperIntelligence-Console-Portable-${version}.${ext}" }
+  }
+}

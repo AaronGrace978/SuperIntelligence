@@ -71,6 +71,14 @@ verifier-backed reward function for use after an SFT/RFT baseline exists. No GRP
 
 A microVM backend (for example Firecracker) can implement the same `Sandbox.run` interface. It is not included.
 
+## Desktop console (Electron)
+
+`ui/` holds a review console built on Electron 45.5.0. It shows lineage, rounds, gate checks, paired per-task results and hashes, and runs the same `bst` commands as the CLI. **Promote** and **Roll back** need a written reason and a confirmation. Windows builds are published from the `ui-v*` tags under [Releases](https://github.com/AaronGrace978/SuperIntelligence/releases). See [`ui/README.md`](ui/README.md).
+
+![SuperIntelligence Console](docs/console.png)
+
+On Windows, use the Docker sandbox (`configs/dryrun_docker.toml` for a first look). The process sandbox is Linux/macOS only.
+
 ---
 
 ## Hardware
@@ -231,7 +239,8 @@ v0.1 build.
 
 ```
 bst/            controller, verifier, sandbox, registry, gate, dataset, worker (GPU), grpo hook, cli
-configs/        dryrun.toml, dryrun_bad.toml, rtx5060ti_16gb_3b.toml, rtx5060ti_16gb_7b.toml
+configs/        dryrun.toml, dryrun_bad.toml, dryrun_docker.toml (Windows), rtx5060ti_16gb_3b.toml, rtx5060ti_16gb_7b.toml
+ui/             Electron review console (Windows release via .github/workflows/release-console.yml)
 examples/       24 example tasks (12 families), regression suite, replay slice, dry-run fixtures + generator
 scripts/        acceptance.py — reproducibility / forced-bad / rollback proof
 tests/          unit + end-to-end dry-run tests; hardware tests (skipped unless BST_GPU_TESTS=1)

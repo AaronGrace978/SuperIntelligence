@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SuperIntelligence Console</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="crown" aria-hidden="true">♛</span>
+      <div>
+        <h1>SuperIntelligence <span>Console</span></h1>
+        <p class="tagline">bounded, verifier-gated self-training</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="versions" class="muted small"></span>
+      <button id="btn-refresh" class="ghost" title="Reload status from the registry">Refresh</button>
+    </div>
+  </header>
+
+  <section class="setup" aria-label="Setup">
+    <div class="setup-item">
+      <label>Repo folder</label>
+      <code id="set-repo" class="path">not set</code>
+      <button data-pick="repoDir">Choose…</button>
+    </div>
+    <div class="setup-item">
+      <label>Config</label>
+      <code id="set-config" class="path">not set</code>
+      <button data-pick="configPath">Choose…</button>
+    </div>
+    <div class="setup-item">
+      <label>Python</label>
+      <code id="set-python" class="path"></code>
+      <button data-pick="python">Choose…</button>
+      <button id="btn-auto-python" class="ghost" title="Use .venv in the repo folder, else python on PATH">Auto</button>
+    </div>
+    <button id="btn-open-ws" class="ghost">Open runs folder</button>
+  </section>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card">
+        <h2>Current model</h2>
+        <div id="current-model" class="current">—</div>
+        <ol id="stack" class="stack" aria-label="Accepted stack"></ol>
+      </section>
+
+      <section class="card">
+        <h2>Actions</h2>
+        <div class="actions">
+          <button data-cmd="init" title="Create the workspace, register the immutable base, write splits">Init workspace</button>
+          <button data-cmd="selftest" title="Known-good / known-bad / adversarial solutions through the sandbox">Verifier self-test</button>
+          <button data-cmd="round" class="primary" title="generate → verify → train → evaluate → decide">Run round</button>
+          <button data-cmd="round" data-sweep="1" title="Train one candidate per learning rate in training.lr_sweep">Run LR-sweep round</button>
+          <button data-cmd="consistency" title="Registry invariants and artifact hashes">Consistency check</button>
+          <button data-cmd="check-splits" title="Train/dev/test leakage check">Check splits</button>
+          <button id="btn-reproduce" title="Re-verify the current model's hash and re-run its evaluations">Reproduce current</button>
+          <button id="btn-sealed" class="warn" title="Rate-limited sealed test evaluation">Sealed test (current)</button>
+        </div>
+        <div class="rollback">
+          <label for="rollback-reason">Rollback reason</label>
+          <input id="rollback-reason" type="text" maxlength="500" placeholder="why roll back?" />
+          <button id="btn-rollback" class="danger">Roll back</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Models</h2>
+        <table class="models">
+          <thead><tr><th>ID</th><th>Kind</th><th>Status</th></tr></thead>
+          <tbody id="models"></tbody>
+        </table>
+      </section>
+    </aside>
+
+    <section class="content">
+      <div class="card rounds-card">
+        <h2>Rounds</h2>
+        <div id="rounds" class="rounds"><p class="muted">No rounds yet.</p></div>
+      </div>
+      <div id="detail" class="card detail">
+        <p class="muted">Select a round to review it.</p>
+      </div>
+    </section>
+  </main>
+
+  <section class="logdock" aria-label="Command log">
+    <div class="logbar">
+      <span>Log</span>
+      <span id="busy" class="busy" hidden>running…</span>
+      <button id="btn-clear-log" class="ghost small">Clear</button>
+    </div>
+    <pre id="log" class="log"></pre>
+  </section>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

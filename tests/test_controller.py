@@ -218,3 +218,14 @@ def test_unpinned_real_base_refused(tmp_path):
     cfg = load_config(CONFIGS / "rtx5060ti_16gb_3b.toml", {"workspace": str(tmp_path)})
     with pytest.raises(ControllerError, match="pinned"):
         Controller(cfg).init()
+
+
+def test_round_manifest_is_hash_checked(tmp_path):
+    c = ctl_for(tmp_path)
+    c.run_round()
+    out = c.round_manifest(1)
+    assert out["manifest"]["round"] == 1 and out["candidate_status"] == "held"
+    path = c.ws / c.reg.rounds()[0]["manifest_path"]
+    path.write_text(path.read_text().replace('"round": 1', '"round": 1 '))
+    with pytest.raises(ControllerError, match="registered hash"):
+        c.round_manifest(1)

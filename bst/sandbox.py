@@ -269,6 +269,9 @@ def build_sandbox(vcfg: dict) -> Sandbox:
         return DockerSandbox(vcfg.get("docker_image", "python:3.12-slim"), vcfg.get("docker_runtime", ""),
                              float(vcfg.get("docker_startup_grace_s", 3.0)))
     if backend == "process":
+        if os.name == "nt":
+            raise RuntimeError("verifier.backend = 'process' is Linux/macOS only; use 'docker' on Windows "
+                               "(Docker Desktop), e.g. configs/dryrun_docker.toml")
         return ProcessSandbox(vcfg.get("python", ""))
     raise ValueError(f"unknown verifier backend {backend!r}")
 

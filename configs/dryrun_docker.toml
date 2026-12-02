@@ -1,0 +1,49 @@
+# DRY RUN using the Docker sandbox (use this one on Windows). No inference, no training.
+#   generation.backend = "fixture"  -> canned completions from examples/fixtures_good.jsonl
+#   training.backend   = "noop"     -> writes NOT_A_REAL_ADAPTER.json placeholders
+# Verification is real: every candidate runs in the sandbox against public + hidden tests.
+workspace = "../runs/dryrun_docker"
+seed = 1234
+
+[base_model]
+name = "dry-run-placeholder-base"
+revision = "none"
+
+[tasks]
+source = "../examples/tasks.jsonl"
+split_salt = "v1"
+ratios = [0.64, 0.16, 0.20]
+replay = "../examples/replay.jsonl"
+replay_ratio = 0.5
+[tasks.regression_suites]
+core = "../examples/regression.jsonl"
+
+[generation]
+backend = "fixture"
+fixture_path = "../examples/fixtures_good.jsonl"
+candidates_per_task = 4
+temperature = 0.8
+
+[verifier]
+backend = "docker"    # works on Windows with Docker Desktop
+workers = 4
+
+[dataset]
+max_per_task = 1
+
+[training]
+backend = "noop"
+strategy = "retrain_from_base"
+learning_rate = 5e-5
+
+[promotion]
+auto_promote = false
+# The example dev split has only ~4 tasks, so significance is relaxed here.
+# Do not copy these two values into a real config.
+min_net_wins = 2
+alpha = 0.2
+regression_tolerance = 0
+require_selftest = true
+# The process sandbox is not a security boundary. This is relaxed ONLY so the
+# dry run can reach the hold_for_review path; real configs keep it true.
+require_secure_sandbox = false

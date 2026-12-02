@@ -503,6 +503,18 @@ class Controller:
             "environment": {"python": platform.python_version(), "bst": __version__},
         }
 
+    def round_manifest(self, round_no: int) -> dict:
+        row = next((r for r in self.reg.rounds() if r["round"] == round_no), None)
+        if row is None:
+            raise ControllerError(f"no round {round_no}")
+        path = self.ws / row["manifest_path"]
+        if sha256_file(path) != row["manifest_sha256"]:
+            raise ControllerError(f"round {round_no} manifest does not match its registered hash")
+        manifest = json.loads(path.read_text())
+        statuses = {m["id"]: m["status"] for m in self.reg.models()}
+        return {"manifest": manifest, "manifest_sha256": row["manifest_sha256"],
+                "candidate_status": statuses.get(row["candidate_id"]), "current": self.reg.current_model()}
+
     def consistency_check(self) -> dict:
         """Registry invariants: stack integrity, statuses, artifact hashes, no adapter stacking."""
         problems = []

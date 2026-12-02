@@ -34,6 +34,8 @@ def main(argv=None) -> int:
     cs = sub.add_parser("confirm-sealed", help="evaluate on the sealed test split (rate-limited)")
     cs.add_argument("model_id")
     sub.add_parser("status", help="show lineage, rounds, and decisions")
+    mp = sub.add_parser("manifest", help="print a round's manifest")
+    mp.add_argument("round", type=int)
     sub.add_parser("consistency", help="check registry invariants and artifact hashes")
     bp = sub.add_parser("budget", help="print task/token/storage arithmetic (not a benchmark)")
     bp.add_argument("--families", type=int, default=500)
@@ -75,6 +77,8 @@ def main(argv=None) -> int:
             _print(ctl.confirm_sealed(args.model_id))
         elif args.cmd == "status":
             _print(ctl.status())
+        elif args.cmd == "manifest":
+            _print(ctl.round_manifest(args.round))
         elif args.cmd == "consistency":
             res = ctl.consistency_check()
             _print(res)
