@@ -34,10 +34,21 @@ pytestmark = pytest.mark.skipif(BLOCKED is not None, reason=BLOCKED or "")
 
 
 def _memcheck(config: str, phase: str, tmp_path: Path) -> dict:
-    cfg = load_config(CONFIGS / config)
-    assert cfg["base_model"]["revision"], "pin base_model.revision before running hardware tests"
-    ref = {"id": "base", "base": cfg["base_model"]["name"], "revision": cfg["base_model"]["revision"],
-           "adapter": None, "merged_path": None}
+    # BST_HW_CONFIG points at your own config (e.g. the one `bst quickstart` wrote); it is used for
+    # the size it matches (3B tests take a non-7B config, 7B tests a 7B one).
+    override = os.environ.get("BST_HW_CONFIG")
+    if override and (("7b" in Path(override).name.lower()) == ("7b" in config)):
+        cfg = load_config(override)
+    else:
+        cfg = load_config(CONFIGS / config)
+    b = cfg["base_model"]
+    if b.get("local_path"):
+        from bst.config import resolve_path
+        ref = {"id": "base", "base": str(resolve_path(cfg, b["local_path"])), "revision": None,
+               "adapter": None, "merged_path": None}
+    else:
+        assert b["revision"], "pin base_model.revision (or run `bst quickstart` and set BST_HW_CONFIG)"
+        ref = {"id": "base", "base": b["name"], "revision": b["revision"], "adapter": None, "merged_path": None}
     spec = {"phase": phase, "model": ref, "hparams": train_hparams(cfg["training"]), "load_in_4bit": True,
             "prompt_tokens": 512, "max_new_tokens": cfg["generation"]["max_new_tokens"],
             "n": cfg["generation"]["candidates_per_task"], "output": str(tmp_path / f"{phase}.json")}

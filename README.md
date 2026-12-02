@@ -203,6 +203,8 @@ BST_GPU_TESTS=1 python -m pytest -q tests/test_hardware.py -k 3b
 BST_GPU_TESTS=1 python -m pytest -q tests/test_hardware.py -k 7b
 ```
 
+To test your own config (for example the one `bst quickstart` wrote for a local model folder), set `BST_HW_CONFIG` to its path first; in PowerShell: `$env:BST_HW_CONFIG="configs\my-qwen2-5-coder-3b-instruct.toml"`.
+
 Each phase runs `python -m bst.worker memcheck` in a fresh process. It reports `peak_allocated_gib`,
 `peak_reserved_gib` and the device name, or `CUDA OOM`. If the 7B training step runs out of memory, lower
 `max_seq_len` (to 1536 or 1024) or stay on 3B.
