@@ -35,4 +35,4 @@ xvfb-run -a node test/e2e.mjs
 
 ## Release (Windows)
 
-Bump `version` in `package.json`, add `docs/releases/ui-v<version>.md`, then push a tag `ui-v<version>`. `.github/workflows/release-console.yml` builds the NSIS installer and the portable exe on `windows-latest` and publishes the GitHub release with SHA-256 checksums.
+Bump `version` in `package.json` and add `docs/releases/ui-v<version>.md`. Then either push a tag `ui-v<version>`, or open **Actions → Release Windows console → Run workflow** with **publish** ticked. `.github/workflows/release-console.yml` builds the NSIS installer and the portable exe on `windows-latest` and publishes the GitHub release with SHA-256 checksums.
